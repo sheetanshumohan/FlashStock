@@ -1,6 +1,16 @@
 require("dotenv").config();
 
-const { Worker } = require("bullmq");
+const { Worker, DelayedError } = require("bullmq");
+
+const {
+    reconcileStuckOrders,
+} = require("../services/order-reconciliation.service");
+
+const BUSY_RETRY_DELAY_MS = Math.max(
+    1000,
+    Number(process.env.ORDER_PROCESSING_LEASE_MS) || 20000
+);
+const RECONCILE_INTERVAL_MS = 60_000;
 
 const connectDB = require("../config/db");
 const mongoose = require("mongoose");
@@ -62,7 +72,7 @@ const startWorker = async () => {
         process.env.ORDER_PROCESSING_QUEUE_NAME ||
         "flashstock-order-processing",
 
-    async (job) => {
+    async (job, token) => {
             if (job.name !== "process-order") {
                 throw new Error(
                     `Unsupported job type: ${job.name}`
@@ -98,6 +108,16 @@ const startWorker = async () => {
                 // Run your existing order-processing service.
                 const result = await processOrder(orderId);
 
+                // Another claim is still fresh. Retry after the lease
+                // instead of marking this job as completed.
+                if (result?.reason === "order_already_processing") {
+                    await job.moveToDelayed(
+                        Date.now() + BUSY_RETRY_DELAY_MS,
+                        token
+                    );
+                    throw new DelayedError();
+                }
+
                 await updateOutboxProcessing(
                     outboxEventId,
                     {
@@ -116,6 +136,10 @@ const startWorker = async () => {
 
                 return result;
             } catch (error) {
+                if (error instanceof DelayedError) {
+                    throw error;
+                }
+
                 const maxAttempts = Math.max(
                     1,
                     Number(job.opts.attempts ?? 1)
@@ -240,6 +264,21 @@ const startWorker = async () => {
         })();
     });
 
+    let reconciling = false;
+
+    const reconcileTimer = setInterval(async () => {
+        if (reconciling) return;
+        reconciling = true;
+
+        try {
+            await reconcileStuckOrders();
+        } catch (error) {
+            console.error("[reconcile] Sweep failed:", error.message);
+        } finally {
+            reconciling = false;
+        }
+    }, RECONCILE_INTERVAL_MS);
+
     let shuttingDown = false;
 
     const shutdown = async (signal) => {
@@ -249,7 +288,9 @@ const startWorker = async () => {
         console.log(`[order-worker] Received ${signal}`);
 
         try {
+            clearInterval(reconcileTimer);
             await worker.close();
+            await orderProcessingQueue.close();
 
             if (redisClient.isOpen) {
                 await redisClient.quit();

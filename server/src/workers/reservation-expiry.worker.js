@@ -103,7 +103,8 @@ const startWorker = async () => {
 
                 // Perform the existing transactional inventory operation.
                 const result = await releaseReservation(
-                    reservationId
+                    reservationId,
+                    { ignoreConfirmed: true }
                 );
 
                 // Record successful business processing.

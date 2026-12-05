@@ -1,0 +1,16 @@
+# Local development with mock payments:
+# docker compose -f compose.yaml -f compose.dev.yaml up --build
+services:
+  api:
+    environment:
+      NODE_ENV: development
+      PAYMENT_MODE: mock
+  outbox:
+    environment:
+      NODE_ENV: development
+  reservation-worker:
+    environment:
+      NODE_ENV: development
+  order-worker:
+    environment:
+      NODE_ENV: development

@@ -78,7 +78,7 @@ The current payment implementation is a local mock. A real payment provider is n
 
 - Node.js 24 or a compatible supported Node.js release.
 - npm.
-- A MongoDB deployment that supports transactions, such as a replica set.
+- MongoDB 8.0 or later, running as a replica set (required for transactions and client-level `bulkWrite`).
 - Redis.
 - Docker and Docker Compose if using the containerized deployment.
 
@@ -188,6 +188,20 @@ Do not commit `.env`, database credentials, Redis credentials, or other secrets.
 ## API Reference
 
 The default local API address is `http://localhost:5000`.
+
+### Admin endpoints
+
+`POST /api/products` and `POST /api/reservations/:reservationId/confirm` require an `X-Admin-Key` header matching `ADMIN_API_KEY`. They return `503` if the key is not configured and `401` if it is wrong. Customer authentication and ownership checks are not implemented yet.
+
+### Order reconciliation
+
+The order worker checks unfinished orders older than `STUCK_ORDER_AGE_MS` once a minute and settles them from the reservation state. This logic is designed for mock payments only.
+
+For local Docker runs with mock payments:
+
+```bash
+docker compose -f compose.yaml -f compose.dev.yaml up --build -d
+```
 
 ### Health endpoints
 
@@ -374,7 +388,7 @@ The latest verified run completed **6 unit tests and 11 integration tests succes
 
 ## Security and Production Limitations
 
-- No authentication or authorization layer is currently documented in this implementation.
+- Only a shared admin key protects product creation and reservation confirmation. There is no user authentication or ownership check, so reservation release and order access remain open.
 - CORS is configured permissively for development and should be restricted before public deployment.
 - Mock payments are not a substitute for a payment provider.
 - Payment-provider idempotency, external transaction reconciliation, production load capacity, and multi-process payment recovery require additional validation.
@@ -408,7 +422,6 @@ server/
 ## Future Improvements
 
 - Add comprehensive HTTP API tests.
-- Add continuous integration for unit and integration tests.
 - Restrict CORS and introduce authentication and authorization.
 - Integrate a real payment provider with provider-side idempotency.
 - Add metrics and structured operational logging.

@@ -149,7 +149,10 @@ const confirmReservation = async (reservationId) => {
     }
 };
 
-const releaseReservation = async (reservationId) => {
+const releaseReservation = async (
+    reservationId,
+    { ignoreConfirmed = false } = {}
+) => {
     const session = await mongoose.startSession();
 
     try {
@@ -168,7 +171,9 @@ const releaseReservation = async (reservationId) => {
             }
 
             // A repeated release must not restore stock twice.
+            // The expiry worker also treats a sold reservation as done.
             if (
+                (ignoreConfirmed && reservation.status === "confirmed") ||
                 reservation.status === "released" ||
                 reservation.status === "expired"
             ) {

@@ -5,7 +5,8 @@ const {
 } = require("../config/bullmq-connection");
 
 const orderProcessingQueue = new Queue(
-    "flashstock-order-processing",
+    process.env.ORDER_PROCESSING_QUEUE_NAME ||
+        "flashstock-order-processing",
     {
         connection: getQueueConnectionOptions(),
 

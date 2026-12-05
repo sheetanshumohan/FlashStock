@@ -10,7 +10,7 @@
     "start:outbox": "node src/workers/outbox-dispatcher.js",
     "start:reservation-worker": "node src/workers/reservation-expiry.worker.js",
     "start:order-worker": "node src/workers/order-processing.worker.js",
-    "test": "node --test test/unit/validators.test.js",
+    "test": "node --test test/unit/validators.test.js test/unit/fixes.test.js",
     "test:integration": "node --test --test-concurrency=1 ./test/integration/inventory-concurrency.test.js ./test/integration/idempotency.test.js ./test/integration/idempotency-concurrency.test.js ./test/integration/order-processing.test.js ./test/integration/order-processing-concurrency.test.js ./test/integration/order-processing-failure.test.js ./test/integration/order-processing-recovery.test.js ./test/integration/bullmq-retry.test.js ./test/integration/bullmq-crash-recovery.test.js ./test/integration/order-worker-recovery.test.js ./test/integration/order-processing-post-effect-recovery.test.js"
   },
   "keywords": [],

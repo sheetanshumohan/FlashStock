@@ -23,9 +23,10 @@ const productWriteLimiter = createRateLimiter({
     keyPrefix: "flashstock:ratelimit:products-write",
     failClosed: true,
 });
+const { requireAdminKey } = require("../middleware/adminAuth");
 const router = express.Router();
 
-router.post("/", productWriteLimiter, createProduct);
+router.post("/", productWriteLimiter, requireAdminKey, createProduct);
 router.get("/", productReadLimiter, getProducts);
 
 module.exports = router;

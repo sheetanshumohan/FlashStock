@@ -4,28 +4,50 @@ const mongoose = require("mongoose");
 
 const Order = require("../../src/models/Order");
 const Reservation = require("../../src/models/Reservation");
-const { requireAdminKey } = require("../../src/middleware/adminAuth");
+const { requireAuth, requireAdmin } = require("../../src/middleware/auth");
+const { signToken, verifyToken } = require("../../src/services/token.service");
+const { hashPassword, verifyPassword } = require("../../src/services/password.service");
 const { releaseReservation } = require("../../src/services/reservation.service");
 const { reconcileOrder } = require("../../src/services/order-reconciliation.service");
 
-const callAuth = (header) => {
+const callMiddleware = (middleware, req) => {
     const out = { status: null, passed: false };
     const res = {
         status(code) { out.status = code; return this; },
         json() { return this; },
     };
-    requireAdminKey({ get: () => header }, res, () => { out.passed = true; });
+    middleware(req, res, () => { out.passed = true; });
     return out;
 };
 
-test("admin key middleware fails closed and checks the key", () => {
-    delete process.env.ADMIN_API_KEY;
-    assert.equal(callAuth("anything").status, 503);
+const bearer = (token) => ({ get: () => (token ? `Bearer ${token}` : undefined) });
 
-    process.env.ADMIN_API_KEY = "test-admin-key-123456";
-    assert.equal(callAuth(undefined).status, 401);
-    assert.equal(callAuth("wrong").status, 401);
-    assert.equal(callAuth("test-admin-key-123456").passed, true);
+test("tokens are verified, and tampered or expired ones rejected", () => {
+    process.env.JWT_SECRET = "unit-test-secret-0123456789-abcdefgh";
+    const token = signToken({ id: "u1", role: "customer" });
+    assert.equal(verifyToken(token).sub, "u1");
+
+    const [header, , signature] = token.split(".");
+    const forged = Buffer.from(JSON.stringify({ sub: "u1", role: "admin", exp: 9999999999 }))
+        .toString("base64url");
+    assert.equal(verifyToken(`${header}.${forged}.${signature}`), null);
+    assert.equal(verifyToken(signToken({ id: "u1", role: "customer" }, -1)), null);
+    assert.equal(verifyToken("not-a-token"), null);
+});
+
+test("auth middleware enforces login and admin role", () => {
+    assert.equal(callMiddleware(requireAuth, bearer()).status, 401);
+
+    const req = bearer(signToken({ id: "u1", role: "customer" }));
+    assert.equal(callMiddleware(requireAuth, req).passed, true);
+    assert.equal(callMiddleware(requireAdmin, req).status, 403);
+});
+
+test("passwords are salted and verified", async () => {
+    const first = await hashPassword("correct-horse-battery");
+    assert.notEqual(first, await hashPassword("correct-horse-battery"));
+    assert.equal(await verifyPassword("correct-horse-battery", first), true);
+    assert.equal(await verifyPassword("wrong-password", first), false);
 });
 
 const stubSession = (t) => {

@@ -7,6 +7,8 @@ const {
     releaseReservation: releaseReservationService,
 } = require("../services/reservation.service");
 
+const Reservation = require("../models/Reservation");
+
 const parseReservationId = (req, res) => {
     const result = reservationIdParamsSchema.safeParse(
         req.params
@@ -52,6 +54,15 @@ const releaseReservation = async (req, res, next) => {
     if (!reservationId) return;
 
     try {
+        if (req.user.role !== "admin") {
+            const owned = await Reservation.exists({ _id: reservationId, user: req.user.id });
+
+            // 404 avoids revealing other users' reservation IDs.
+            if (!owned) {
+                return res.status(404).json({ success: false, message: "Reservation not found" });
+            }
+        }
+
         const data = await releaseReservationService(
             reservationId
         );

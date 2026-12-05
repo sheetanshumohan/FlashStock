@@ -50,6 +50,8 @@ const createOrder = async (req, res, next) => {
         const result = await createOrderService({
             reservationId: bodyResult.data.reservationId,
             idempotencyKey: keyResult.data,
+            userId: req.user.id,
+            isAdmin: req.user.role === "admin",
             testPaymentOutcome:
                 bodyResult.data.testPaymentOutcome,
         });
@@ -80,7 +82,8 @@ const getOrder = async (req, res, next) => {
 
     try {
         const order = await getOrderById(
-            paramsResult.data.orderId
+            paramsResult.data.orderId,
+            { userId: req.user.id, isAdmin: req.user.role === "admin" }
         );
 
         return res.status(200).json({

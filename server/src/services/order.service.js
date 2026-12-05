@@ -31,8 +31,13 @@ const serializeOrder = (order) => ({
 const validateReplay = (
     order,
     reservationId,
-    testPaymentOutcome
+    testPaymentOutcome,
+    { userId, isAdmin } = {}
 ) => {
+    if (userId && !isAdmin && String(order.user || "") !== String(userId)) {
+        throw createHttpError(409, "Idempotency-Key is already in use");
+    }
+
     const sameReservation =
         String(order.reservation) === String(reservationId);
 
@@ -57,7 +62,10 @@ const createOrder = async ({
     reservationId,
     idempotencyKey,
     testPaymentOutcome = "success",
+    userId,
+    isAdmin = false,
 }) => {
+    const requester = { userId, isAdmin };
     // Fast path for request retries.
     const existing = await Order.findOne({
         idempotencyKey,
@@ -69,7 +77,8 @@ const createOrder = async ({
         const replay = validateReplay(
             existing,
             reservationId,
-            testPaymentOutcome
+            testPaymentOutcome,
+            requester
         );
 
         return replay;
@@ -85,7 +94,10 @@ const createOrder = async ({
                 reservationId
             ).session(session);
 
-            if (!reservation) {
+            if (
+                !reservation ||
+                (userId && !isAdmin && String(reservation.user || "") !== String(userId))
+            ) {
                 throw createHttpError(
                     404,
                     "Reservation not found"
@@ -134,6 +146,7 @@ const createOrder = async ({
             const [order] = await Order.create(
                 [
                     {
+                        user: reservation.user,
                         reservation: reservation._id,
                         product: product._id,
                         quantity: reservation.quantity,
@@ -194,7 +207,8 @@ const createOrder = async ({
                 const replay = validateReplay(
                     existingByKey,
                     reservationId,
-                    testPaymentOutcome
+                    testPaymentOutcome,
+                    requester
                 );
 
                 return replay;
@@ -205,6 +219,10 @@ const createOrder = async ({
             }).lean();
 
             if (existingByReservation) {
+                if (userId && !isAdmin && String(existingByReservation.user || "") !== String(userId)) {
+                    throw createHttpError(404, "Reservation not found");
+                }
+
                 throw createHttpError(
                     409,
                     "An order already exists for this reservation"
@@ -224,10 +242,10 @@ const createOrder = async ({
     };
 };
 
-const getOrderById = async (orderId) => {
+const getOrderById = async (orderId, { userId, isAdmin } = {}) => {
     const order = await Order.findById(orderId).lean();
 
-    if (!order) {
+    if (!order || (userId && !isAdmin && String(order.user || "") !== String(userId))) {
         throw createHttpError(404, "Order not found");
     }
 

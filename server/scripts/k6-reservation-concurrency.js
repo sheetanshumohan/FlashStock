@@ -42,6 +42,7 @@ export default function () {
         {
             headers: {
                 "Content-Type": "application/json",
+                Authorization: `Bearer ${__ENV.TOKEN}`,
                 "Idempotency-Key":
                     `k6-concurrency-${productId}-${__VU}-${__ITER}-${Date.now()}`,
             },

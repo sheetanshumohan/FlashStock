@@ -16,6 +16,10 @@ jobs:
     env:
       MONGO_URI: mongodb://127.0.0.1:27017/flashstock_test?replicaSet=rs0
       REDIS_URL: redis://127.0.0.1:6379
+      JWT_SECRET: ci-only-secret-not-used-anywhere-else-123456
+      ADMIN_EMAIL: ci-admin@example.com
+      ADMIN_PASSWORD: ci-only-password-123
+      RESERVATION_RATE_LIMIT_MAX: "100000"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,3 +42,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run test:integration
+      - uses: grafana/setup-k6-action@v1
+      - name: Reservation load test
+        run: |
+          MONGO_DB_NAME=flashstock_load npm run create-admin
+          MONGO_DB_NAME=flashstock_load node src/server.js > server.log 2>&1 &
+          curl --retry 30 --retry-delay 1 --retry-connrefused -fsS http://localhost:5000/health/ready
+          k6 run --summary-export load-summary.json scripts/k6-reservation-load.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-test-results
+          path: |
+            server/load-summary.json
+            server/server.log

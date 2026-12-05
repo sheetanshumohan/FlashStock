@@ -5,6 +5,7 @@ const productRoutes = require("./routes/product.routes");
 const inventoryRoutes = require("./routes/inventory.routes");
 const reservationRoutes = require("./routes/reservation.routes");
 const orderRoutes = require("./routes/order.routes");
+const authRoutes = require("./routes/auth.routes");
 const app = express();
 app.locals.shuttingDown = false;
 const mongoose = require("mongoose");
@@ -62,6 +63,7 @@ app.use((req, res, next) => {
 
     next();
 });
+app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/products", inventoryRoutes);
 app.use("/api/reservations", reservationRoutes);

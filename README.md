@@ -189,9 +189,27 @@ Do not commit `.env`, database credentials, Redis credentials, or other secrets.
 
 The default local API address is `http://localhost:5000`.
 
-### Admin endpoints
+### Authentication
 
-`POST /api/products` and `POST /api/reservations/:reservationId/confirm` require an `X-Admin-Key` header matching `ADMIN_API_KEY`. They return `503` if the key is not configured and `401` if it is wrong. Customer authentication and ownership checks are not implemented yet.
+`POST /api/auth/register` and `POST /api/auth/login` accept `email` and `password` and return a one-hour token. Send it as `Authorization: Bearer <token>`. Set `JWT_SECRET` (32+ characters).
+
+| Action | Access |
+|---|---|
+| List products | Public |
+| Reserve, release, create or read orders | Logged-in user, own records only (admins: all) |
+| Create product, confirm reservation | Admin |
+
+To create an admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters) and run `npm run create-admin`.
+
+### Reservation load test
+
+With the API running, an admin created and `RESERVATION_RATE_LIMIT_MAX` raised for the test:
+
+```bash
+k6 run -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... scripts/k6-reservation-load.js
+```
+
+It sends 500 attempts from 50 virtual users against 200 units and expects exactly 200 reservations. CI runs it and uploads the summary. The other reservation scripts need `-e TOKEN=...`.
 
 ### Order reconciliation
 
@@ -388,7 +406,7 @@ The latest verified run completed **6 unit tests and 11 integration tests succes
 
 ## Security and Production Limitations
 
-- Only a shared admin key protects product creation and reservation confirmation. There is no user authentication or ownership check, so reservation release and order access remain open.
+- Login tokens cannot be revoked before they expire, and there is no password reset or email verification.
 - CORS is configured permissively for development and should be restricted before public deployment.
 - Mock payments are not a substitute for a payment provider.
 - Payment-provider idempotency, external transaction reconciliation, production load capacity, and multi-process payment recovery require additional validation.

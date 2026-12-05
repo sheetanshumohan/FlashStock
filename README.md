@@ -359,6 +359,22 @@ FlashStock includes [k6](https://k6.io/) scripts to test API response correctnes
 
 **Test environment:** Local Windows development environment, Node.js API, MongoDB, Redis, and k6 v2.2.0. Results are from local runs and may vary with hardware, data, cache state, and configuration.
 
+## Reservation Load Test Results
+
+500 reservation attempts from 50 virtual users against one product with 200 units (single run on a GitHub Actions runner).
+
+| Metric | Result |
+|---|---|
+| Successful reservations | 200 |
+| Sold-out rejections | 300 |
+| Unexpected responses | 0 |
+| Throughput | ~258 attempts/sec |
+| Median latency | 62 ms |
+| P95 latency | 962 ms |
+| P99 latency | 1.60 s |
+
+Latency figures include the two setup requests. These results do not represent production capacity.
+
 #### Recorded Results
 
 | Metric | Product API Baseline | Product API Ramping Load |

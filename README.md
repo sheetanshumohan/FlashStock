@@ -362,17 +362,17 @@ FlashStock includes [k6](https://k6.io/) scripts to test API response correctnes
 
 ### Reservation Load Test Results
 
-500 reservation attempts from 50 virtual users against one product with 200 units (single run on a GitHub Actions runner).
+500 reservation attempts from 50 virtual users against one product with 200 units (single run on a GitHub Actions runner; figures vary between runs).
 
 | Metric | Result |
 |---|---|
 | Successful reservations | 200 |
 | Sold-out rejections | 300 |
 | Unexpected responses | 0 |
-| Throughput | ~258 attempts/sec |
-| Median latency | 62 ms |
-| P95 latency | 962 ms |
-| P99 latency | 1.60 s |
+| Throughput | ~311 attempts/sec |
+| Median latency | 43 ms |
+| P95 latency | 690 ms |
+| P99 latency | 1.34 s |
 
 Latency figures include the two setup requests. All 500 attempts target a single product document, so the transactional stock updates contend with each other; this is a deliberate worst case for correctness, and the tail latency reflects it. These results do not represent production capacity.
 

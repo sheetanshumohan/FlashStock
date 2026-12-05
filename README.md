@@ -189,9 +189,27 @@ Do not commit `.env`, database credentials, Redis credentials, or other secrets.
 
 The default local API address is `http://localhost:5000`.
 
-### Admin endpoints
+### Authentication
 
-`POST /api/products` and `POST /api/reservations/:reservationId/confirm` require an `X-Admin-Key` header matching `ADMIN_API_KEY`. They return `503` if the key is not configured and `401` if it is wrong. Customer authentication and ownership checks are not implemented yet.
+`POST /api/auth/register` and `POST /api/auth/login` accept `email` and `password` and return a one-hour token. Send it as `Authorization: Bearer <token>`. Set `JWT_SECRET` (32+ characters).
+
+| Action | Access |
+|---|---|
+| List products | Public |
+| Reserve, release, create or read orders | Logged-in user, own records only (admins: all) |
+| Create product, confirm reservation | Admin |
+
+To create an admin, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (12+ characters) and run `npm run create-admin`.
+
+### Reservation load test
+
+With the API running, an admin created and `RESERVATION_RATE_LIMIT_MAX` raised for the test:
+
+```bash
+k6 run -e ADMIN_EMAIL=... -e ADMIN_PASSWORD=... scripts/k6-reservation-load.js
+```
+
+It sends 500 attempts from 50 virtual users against 200 units and expects exactly 200 reservations. CI runs it and uploads the summary. The other reservation scripts need `-e TOKEN=...`.
 
 ### Order reconciliation
 
@@ -341,6 +359,22 @@ FlashStock includes [k6](https://k6.io/) scripts to test API response correctnes
 
 **Test environment:** Local Windows development environment, Node.js API, MongoDB, Redis, and k6 v2.2.0. Results are from local runs and may vary with hardware, data, cache state, and configuration.
 
+## Reservation Load Test Results
+
+500 reservation attempts from 50 virtual users against one product with 200 units (single run on a GitHub Actions runner).
+
+| Metric | Result |
+|---|---|
+| Successful reservations | 200 |
+| Sold-out rejections | 300 |
+| Unexpected responses | 0 |
+| Throughput | ~258 attempts/sec |
+| Median latency | 62 ms |
+| P95 latency | 962 ms |
+| P99 latency | 1.60 s |
+
+Latency figures include the two setup requests. These results do not represent production capacity.
+
 #### Recorded Results
 
 | Metric | Product API Baseline | Product API Ramping Load |
@@ -388,7 +422,7 @@ The latest verified run completed **6 unit tests and 11 integration tests succes
 
 ## Security and Production Limitations
 
-- Only a shared admin key protects product creation and reservation confirmation. There is no user authentication or ownership check, so reservation release and order access remain open.
+- Login tokens cannot be revoked before they expire, and there is no password reset or email verification.
 - CORS is configured permissively for development and should be restricted before public deployment.
 - Mock payments are not a substitute for a payment provider.
 - Payment-provider idempotency, external transaction reconciliation, production load capacity, and multi-process payment recovery require additional validation.

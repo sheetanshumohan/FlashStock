@@ -26,7 +26,11 @@ const serializeReservation = (reservation) => ({
     expiresAt: reservation.expiresAt,
 });
 
-const buildReplayResult = (existing, productId, quantity) => {
+const buildReplayResult = (existing, productId, quantity, userId) => {
+    if (String(existing.user || "") !== String(userId || "")) {
+        throw createHttpError(409, "Idempotency-Key is already in use");
+    }
+
     const sameProduct =
         String(existing.product) === String(productId);
 
@@ -50,6 +54,7 @@ const reserveInventoryInternal = async ({
     productId,
     quantity,
     idempotencyKey,
+    userId,
 }) => {
     const requestStartedAt = performance.now();
 
@@ -116,7 +121,8 @@ const reserveInventoryInternal = async ({
                     result = buildReplayResult(
                         existingReservation,
                         productId,
-                        quantity
+                        quantity,
+                        userId
                     );
 
                     return;
@@ -164,6 +170,7 @@ const reserveInventoryInternal = async ({
             // Construct the reservation document.
             // Mongoose supplies schema casting and defaults.
             const reservationDoc = new Reservation({
+                user: userId,
                 product: updatedProduct._id,
                 quantity,
                 status: "pending",
@@ -327,7 +334,8 @@ const reserveInventoryInternal = async ({
                 return buildReplayResult(
                     existingReservation,
                     productId,
-                    quantity
+                    quantity,
+                    userId
                 );
             }
         }
@@ -342,6 +350,7 @@ const reserveInventory = async (args) => {
         productId,
         quantity,
         idempotencyKey,
+        userId,
     } = args;
 
     const key = String(idempotencyKey);
@@ -351,6 +360,10 @@ const reserveInventory = async (args) => {
 
     // Another identical request is already being processed.
     if (existingFlight) {
+        if (existingFlight.userId !== String(userId || "")) {
+            throw createHttpError(409, "Idempotency-Key is already in use");
+        }
+
         if (
             existingFlight.productId !== normalizedProductId ||
             existingFlight.quantity !== quantity
@@ -373,6 +386,7 @@ const reserveInventory = async (args) => {
     const promise = reserveInventoryInternal(args);
 
     inFlightReservations.set(key, {
+        userId: String(userId || ""),
         productId: normalizedProductId,
         quantity,
         promise,

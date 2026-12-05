@@ -44,7 +44,8 @@ const createReservation = async (req, res, next) => {
         const result = await reserveInventory({
             productId: paramsResult.data.productId,
             quantity: bodyResult.data.quantity,
-            idempotencyKey:keyResult.data
+            idempotencyKey:keyResult.data,
+            userId: req.user.id,
         });
 
         return res.status(result.replayed ? 200 : 201).json({

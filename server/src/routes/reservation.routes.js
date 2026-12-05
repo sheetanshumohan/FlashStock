@@ -15,10 +15,10 @@ const reservationActionLimiter = createRateLimiter({
     keyPrefix: "flashstock:ratelimit:reservation-actions",
     failClosed: true,
 });
-const { requireAdminKey } = require("../middleware/adminAuth");
+const { requireAuth, requireAdmin } = require("../middleware/auth");
 const router = express.Router();
 
-router.post("/:reservationId/confirm", reservationActionLimiter, requireAdminKey, confirmReservation);
-router.post("/:reservationId/release", reservationActionLimiter, releaseReservation);
+router.post("/:reservationId/confirm", reservationActionLimiter, requireAuth, requireAdmin, confirmReservation);
+router.post("/:reservationId/release", reservationActionLimiter, requireAuth, releaseReservation);
 
 module.exports = router;

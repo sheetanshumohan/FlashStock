@@ -23,9 +23,10 @@ const orderReadLimiter = createRateLimiter({
     failClosed: false,
 });
 
+const { requireAuth } = require("../middleware/auth");
 const router = express.Router();
 
-router.post("/", orderWriteLimiter, createOrder);
-router.get("/:orderId", orderReadLimiter, getOrder);
+router.post("/", orderWriteLimiter, requireAuth, createOrder);
+router.get("/:orderId", orderReadLimiter, requireAuth, getOrder);
 
 module.exports = router;
